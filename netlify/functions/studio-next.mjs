@@ -1,4 +1,5 @@
-import {requireWorkspace,logAiUsage} from './_supabase.mjs'
+import {savedBrief} from './_brief-store.mjs'
+import {requireWorkspace,logAiUsage,getServiceClient} from './_supabase.mjs'
 import {connect} from './_reports.mjs'
 import {readBrief} from './_brief.mjs'
 const reply=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'private, no-store'}})
@@ -37,6 +38,8 @@ export default async req=>{
  const keys={OpenAI:env.OPENAI_API_KEY,Claude:env.ANTHROPIC_API_KEY,Gemini:env.GEMINI_API_KEY}
  const models=allow('generate_content')?Object.keys(keys).filter(k=>keys[k]):[]
  const scopes=JSON.parse(env.FINMP_CONNECTORS||'{}')[auth.clientId]?.brands||{}
+ if(action==='briefRead'||action==='briefChange')
+   return savedBrief({auth,scopes,brandId:body.brandId,action,input,master,store:getServiceClient})
  const cfg=Object.hasOwn(scopes,body.brandId)?scopes[body.brandId]:{}
  const c={...cfg,googleId:env.GOOGLE_CLIENT_ID,googleSecret:env.GOOGLE_CLIENT_SECRET}
  const apollo=allow('use_sdr')&&c.apollo

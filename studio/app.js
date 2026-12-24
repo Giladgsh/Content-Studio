@@ -38,6 +38,7 @@ function fromChat(i){editDraft(-1,'',thread()[i].text)}
 function dictate(){const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R)return toast('Try keyboard dictation in the text field.');if(!confirm('Use microphone dictation? Your browser may process speech remotely. Review the text before sending.'))return;let r=new R(),x=$('query');r.onresult=e=>{x.value=e.results[0][0].transcript;x.focus()};r.onerror=()=>toast('Microphone unavailable');r.start();toast('Listening…')}
 async function ask(text){
  const q=text||v('query');if(!q||busy)return
+ if(Brief.matches(q)){nav('brief');Brief.open(q);return}
  const b=brand,p=current(),t=thread();t.push({user:true,text:q})
  const say=s=>{t.push({text:s});save();if(b===brand)render()}
  if(/^(add|monitor|follow|track|suggest|watch).*(source|feed|https?:|\.com|\.org|\bEBA\b|\bESMA\b|\bFCA\b)/i.test(q)){say('Check the suggested details and save this source.');return sourceForm(q)}
@@ -89,8 +90,9 @@ function saveSource(i){
 }
 function source(){return head('Sources','Paste a link or type “Monitor ESMA for MiCA updates”.',B('Suggest source','sourceForm()','primary'))+'<section>'+table(['Source','Topic','Authority','Feed check',''],brand.sources.map((s,i)=>[txt(s.name,new URL(s.url).hostname),E(s.topic),s.official?'Official':'Media',tag(!s.enabled?'Paused':brand.checks.find(c=>c.url===s.url)?.status||(catalog.some(x=>x[1]===s.url)?'Unchecked':'Needs verification')),row(B('Edit','sourceForm("",'+i+')'),B(s.enabled?'Pause':'Enable','pauseSource('+i+')'))]))+'</section>'}
 function pauseSource(i){let s=brand.sources[i];s.enabled=!s.enabled;done()}
-function brief(){
- return head('Daily brief',brand.last?'Checked '+date(brand.last):'No fresh scan yet. Stored research appears separately.',row(go('source','Sources'),B('Check feeds','scan()','primary')))+'<section><h2>Latest coverage</h2>'+(brand.stories.map((s,i)=>line('<div><a target="_blank" rel="noopener" href="'+E(s.link)+'">'+E(s.title)+'</a><p>'+E(s.source+' · '+date(s.date))+'</p></div>',B('Start brief','storyDraft('+i+')'))).join('')||empty('No dated items retrieved in the last seven days.'))+brand.checks.map(x=>line(E(x.name),tag(x.status))).join('')+'</section><section><h2>Research opportunities</h2><p>'+E(report?'HubSpot snapshot · '+report.dates:'Connect a brand report to see unanswered questions.')+'</p>'+(report?.prompts.slice(0,5).map((x,i)=>line(txt(x.prompt,x.runs+' answers · '+x.mentions+' mentions'),B('Start brief','gap('+i+')'))).join('')||'')+'</section>'
+function brief(){return Brief.view()+'<details><summary>Research feeds and opportunities</summary>'+newsBrief()+'</details>'}
+function newsBrief(){
+ return head('News and research',brand.last?'Checked '+date(brand.last):'No fresh scan yet. Stored research appears separately.',row(go('source','Sources'),B('Check feeds','scan()','primary')))+'<section><h2>Latest coverage</h2>'+(brand.stories.map((s,i)=>line('<div><a target="_blank" rel="noopener" href="'+E(s.link)+'">'+E(s.title)+'</a><p>'+E(s.source+' · '+date(s.date))+'</p></div>',B('Start brief','storyDraft('+i+')'))).join('')||empty('No dated items retrieved in the last seven days.'))+brand.checks.map(x=>line(E(x.name),tag(x.status))).join('')+'</section><section><h2>Research opportunities</h2><p>'+E(report?'HubSpot snapshot · '+report.dates:'Connect a brand report to see unanswered questions.')+'</p>'+(report?.prompts.slice(0,5).map((x,i)=>line(txt(x.prompt,x.runs+' answers · '+x.mentions+' mentions'),B('Start brief','gap('+i+')'))).join('')||'')+'</section>'
 }
 async function scan(){
  if(demo)return modal('Feed status','<p>This private preview has no live news service. The Netlify version checks approved feeds, skips undated and old articles, and reports empty or failed feeds.</p>'+goClose('source','Review sources'))
@@ -145,7 +147,7 @@ function rank(){
  '<section><h2>Compare delivery</h2><p>Enter observed activity for the same period. Compare public content cadence separately from private conversion data.</p>'+field('Other brand','competitor')+field('Their public posts','them',0,'number')+field('Our published posts','us',0,'number')+B('Compare','compare()')+'<p id="result"></p></section>'][sub]
 }
 function compare(){$('result').textContent=brand.name+' published '+Math.abs(+v('us')-v('them'))+(+v('us')>=v('them')?' more':' fewer')+' posts than '+v('competitor')+'.'}
-function ads(){return head('Paid campaigns','Plan channel budgets. No ad accounts or spend are activated.',B('Plan campaign','adForm()','primary'))+'<section>'+table(['Campaign','Channel','Budget','Target',''],brand.plans.map((x,i)=>[txt(x.title,x.at?date(x.at):''),E(x.channel),E(x.budget)+' EUR',E(x.target),B('Edit','adForm('+i+')')]))+'</section>'}
+function ads(){return head('Paid campaigns','Plan channel budgets. No ad accounts or spend are activated.',row(go('brief','Review paid funnel'),B('Plan campaign','adForm()','primary')))+'<section>'+table(['Campaign','Channel','Budget','Target',''],brand.plans.map((x,i)=>[txt(x.title,x.at?date(x.at):''),E(x.channel),E(x.budget)+' EUR',E(x.target),B('Edit','adForm('+i+')')]))+'</section>'}
 function adForm(i=-1){let x=brand.plans[i]||{};modal('Media plan',field('Campaign','an',x.title)+pick('Platform','ac',adNetworks,x.channel)+field('Audience and objective','ao',x.target)+field('Total budget in EUR','ab',x.budget,'number')+field('Planned start','ad',x.at,'datetime-local')+field('Creative brief','copy',x.copy,'area')+B('Save plan','saveAd('+i+')','primary'))}
 function saveAd(i){if(!v('an')||!Number.isFinite(+v('ab'))||+v('ab')<=0||!v('ao'))return alert('Add a name, objective and positive budget.');brand.plans[i<0?brand.plans.length:i]={title:v('an'),channel:v('ac'),target:v('ao'),at:v('ad'),budget:v('ab'),copy:v('copy'),status:'Media plan'};done()}
 function leads(){return head('Leads','Review fit, verify interest and prepare a CRM handover.',B('Add lead','lead()','primary'))+'<section>'+table(['Contact','Owner','Status',''],brand.leads.map((x,i)=>[txt(x.name,x.company),E(x.owner),tag(x.status),row(B('Review','lead('+i+')'),x.status==='Qualified'?B('Handover','handover('+i+')'):'')]))+'</section>'}
@@ -193,4 +195,5 @@ async function boot(){
  const initial=demo?[makeBrand('Obtained Ltd','Obtained','obtained.com','pilot'),makeBrand('Obtained Ltd','Nevis iGaming','nevisigaming.com')]:auth.brands.length?auth.brands.map(x=>makeBrand(auth.name,x.name,x.domain,x.id)):[makeBrand(auth.name,auth.name,'',auth.id)]
  book=JSON.parse(localStorage.getItem(local)||'null')||initial;save();selectBrand(0)
 }
+Brief.init({info:()=>({id:brand.id,name:brand.name,local:demo,secondary:brand.id!=='pilot'}),api,refresh:()=>{if(page==='brief')render()}})
 boot().catch(()=>{$('view').innerHTML='<h1>Sign in to your workspace</h1><p>Open the authenticated studio to continue.</p><a href="/">Sign in</a>'})
