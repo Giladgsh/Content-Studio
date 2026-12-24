@@ -33,7 +33,26 @@ export async function requireUser(req, body = {}) {
   const token = bearerToken(req, body);
   if (!token) return { error: json({ error: 'Not authenticated' }, 401) };
 
-  const supabase = getServiceClient();
+  return verifyUser(getServiceClient(), token);
+}
+
+// One client per request. The public key identifies the project and the caller's
+// verified token scopes database reads to that user's row-level permissions.
+export async function requireWorkspace(req, body = {}) {
+  const token = bearerToken(req, body);
+  if (!token) return { error: json({ error: 'Not authenticated' }, 401) };
+  const url = process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_ANON_KEY;
+  if (!url || !key) return { error: json({ error: 'Workspace sign-in unavailable' }, 503) };
+  const client = createClient(url, key, {
+    auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+    global: { headers: { Authorization: 'Bearer ' + token } },
+  });
+  const auth = await verifyUser(client, token);
+  return membershipFor(auth, req, body, null);
+}
+
+async function verifyUser(supabase, token) {
   const { data, error } = await supabase.auth.getUser(token);
   if (error || !data?.user) return { error: json({ error: 'Invalid or expired session' }, 401) };
 
@@ -41,7 +60,10 @@ export async function requireUser(req, body = {}) {
 }
 
 export async function requireClient(req, body = {}, permission = null) {
-  const auth = await requireUser(req, body);
+  return membershipFor(await requireUser(req, body), req, body, permission);
+}
+
+async function membershipFor(auth, req, body, permission) {
   if (auth.error) return auth;
 
   const requestedClientId = body.client_id || body.clientId || req.headers.get('x-client-id') || null;
@@ -53,7 +75,8 @@ export async function requireClient(req, body = {}, permission = null) {
 
   if (requestedClientId) query = query.eq('client_id', requestedClientId);
   const { data, error } = await query.limit(1).maybeSingle();
-  if (error || !data) return { error: json({ error: 'No active client access' }, 403) };
+  if (error) return { error: json({ error: 'Workspace access check unavailable' }, 503) };
+  if (!data) return { error: json({ error: 'No active client access' }, 403) };
 
   const permissions = Array.isArray(data.permissions) ? data.permissions : [];
   const isPlatformOwner = data.role === 'platform_owner';

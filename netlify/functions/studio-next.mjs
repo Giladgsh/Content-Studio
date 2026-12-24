@@ -1,4 +1,4 @@
-import {requireClient,logAiUsage} from './_supabase.mjs'
+import {requireWorkspace,logAiUsage} from './_supabase.mjs'
 import {connect} from './_reports.mjs'
 import {readBrief} from './_brief.mjs'
 const reply=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'private, no-store'}})
@@ -29,7 +29,7 @@ export default async req=>{
  const body=await req.json().catch(()=>null)
  if(!body||JSON.stringify(body).length>60000)return reply({error:'Invalid request or too much context.'},400)
  const {action,input={},clientId}=body
- const auth=await requireClient(req,{clientId})
+ const auth=await requireWorkspace(req,{clientId})
  if(auth.error)return auth.error
  const {data:client}=await auth.supabase.from('clients').select('name,status').eq('id',auth.clientId).in('status',['trial','active']).maybeSingle()
  if(!client)return reply({error:'Client unavailable'},403)

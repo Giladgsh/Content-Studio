@@ -1,4 +1,4 @@
-import { json, options, requireClient } from './_supabase.mjs';
+import { json, options, requireWorkspace } from './_supabase.mjs';
 
 function appRole(role) {
   if (role === 'platform_owner' || role === 'client_admin') return 'admin';
@@ -17,14 +17,16 @@ export default async (req) => {
   let body;
   try { body = await req.json(); } catch (e) { body = {}; }
 
-  const auth = await requireClient(req, body);
+  const auth = await requireWorkspace(req, body);
   if (auth.error) return auth.error;
 
-  const { data: client } = await auth.supabase
+  const { data: client, error } = await auth.supabase
     .from('clients')
     .select('id, name, slug, status, plan')
     .eq('id', auth.clientId)
     .maybeSingle();
+  if (error) return json({ error: 'Workspace unavailable' }, 503);
+  if (!client) return json({ error: 'No active client access' }, 403);
 
   return json({
     user: {
