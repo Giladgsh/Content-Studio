@@ -1043,6 +1043,7 @@ html.light .studio-hero:after{background-image:radial-gradient(rgba(14,15,31,0.0
     <button class="nb" id="nb-log" onclick="nav('log')">Activity log</button>
   </nav>
   <div class="topbar-actions" style="margin-left:auto;display:flex;align-items:center;gap:8px">
+    <a href="/studio/" onclick="sessionStorage.setItem('finmpClient',activeClientId)" style="font-weight:600;color:inherit">New workspace</a>
     <span id="loggedInUser" style="font-size:11px;color:rgba(255,255,255,0.45);white-space:nowrap"></span>
     <button class="btn bs" onclick="handleLogout()" style="font-size:10px;padding:4px 10px;color:rgba(255,255,255,0.55);border-color:rgba(255,255,255,0.15)">Sign out</button>
     <button class="theme-toggle" id="themeBtn" onclick="toggleTheme()" title="Toggle dark/light mode" style="background:none;border:1px solid rgba(255,255,255,0.15);color:#fff;padding:4px 8px;border-radius:8px;cursor:pointer;font-size:14px">
